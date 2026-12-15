@@ -1,3 +1,7 @@
+function escapeText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
 const API = location.protocol === 'file:' ? 'http://localhost:3000/api' : '/api';
 const token = localStorage.getItem('token');
 const user = JSON.parse(localStorage.getItem('user') || 'null');
@@ -21,8 +25,8 @@ function render() {
   rows.innerHTML = items.map(p => `
     <tr>
       <td>${p.id}</td>
-      <td>${p.title}</td>
-      <td>${p.category}</td>
+      <td>${escapeText(p.title)}</td>
+      <td>${escapeText(p.category)}</td>
       <td><input id="price-${p.id}" type="number" step="0.01" value="${p.price}"></td>
       <td><input id="stock-${p.id}" type="number" value="${p.stock}"></td>
       <td>
@@ -36,7 +40,7 @@ function render() {
 async function load() {
   const [products, categories] = await Promise.all([request('/products'), request('/categories')]);
   items = products;
-  select.innerHTML = categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+  select.innerHTML = categories.map(c => `<option value="${c.id}">${escapeText(c.name)}</option>`).join('');
   render();
 }
 

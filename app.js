@@ -1,16 +1,25 @@
+function escapeText(value) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
 const API = location.protocol === 'file:' ? 'http://localhost:3000/api' : '/api';
 let products = [];
 const cart = [];
+let page = 1;
+let pages = 1;
 
 const catalog = document.getElementById('catalog');
 const cartCount = document.getElementById('cart-count');
 const cartSum = document.getElementById('cart-sum');
+const searchInput = document.getElementById('search');
+const categorySelect = document.getElementById('category');
+const sortSelect = document.getElementById('sort');
 
 function renderProducts() {
   catalog.innerHTML = products.map(p => `
     <div class="card">
-      <div class="category">${p.category}</div>
-      <h3>${p.title}</h3>
+      <div class="category">${escapeText(p.category)}</div>
+      <h3>${escapeText(p.title)}</h3>
       <div class="price">${Number(p.price).toLocaleString('ru-RU')} ₽</div>
       <div class="stock">В наличии: ${p.stock} шт.</div>
       <button data-id="${p.id}" ${p.stock === 0 ? 'disabled' : ''}>В корзину</button>
@@ -44,17 +53,54 @@ catalog.addEventListener('click', e => {
   renderCart();
 });
 
-async function loadProducts() {
+// ---------- Каталог с фильтрами и страницами ----------
+let requestNumber = 0;
+async function loadCatalog() {
+  const current = ++requestNumber;
+  const params = new URLSearchParams({ page, limit: 8 });
+  if (searchInput.value.trim()) params.set('search', searchInput.value.trim());
+  if (categorySelect.value) params.set('category', categorySelect.value);
+  if (sortSelect.value) params.set('sort', sortSelect.value);
   try {
-    const response = await fetch(API + '/products');
+    const response = await fetch(API + '/catalog?' + params);
     if (!response.ok) throw new Error('Ошибка сервера: ' + response.status);
-    products = await response.json();
+    const data = await response.json();
+    if (current !== requestNumber) return;
+    products = data.items;
+    pages = data.pages;
     renderProducts();
+    if (products.length === 0) catalog.innerHTML = '<p>Ничего не найдено</p>';
+    document.getElementById('page-info').textContent = 'Страница ' + page + ' из ' + pages;
+    document.getElementById('prev').disabled = page <= 1;
+    document.getElementById('next').disabled = page >= pages;
   } catch (err) {
+    if (current !== requestNumber) return;
     catalog.innerHTML = '<p>Не удалось загрузить товары. Запущен ли сервер?</p>';
     console.error(err);
   }
 }
+
+async function loadCategories() {
+  const response = await fetch(API + '/categories');
+  const list = await response.json();
+  categorySelect.innerHTML = '<option value="">Все категории</option>' +
+    list.map(c => `<option value="${c.id}">${escapeText(c.name)}</option>`).join('');
+}
+
+function resetAndLoad() {
+  page = 1;
+  loadCatalog();
+}
+
+let timer;
+searchInput.addEventListener('input', () => {
+  clearTimeout(timer);
+  timer = setTimeout(resetAndLoad, 300);
+});
+categorySelect.addEventListener('change', resetAndLoad);
+sortSelect.addEventListener('change', resetAndLoad);
+document.getElementById('prev').addEventListener('click', () => { page--; loadCatalog(); });
+document.getElementById('next').addEventListener('click', () => { page++; loadCatalog(); });
 
 async function checkout() {
   const token = localStorage.getItem('token');
@@ -78,7 +124,7 @@ async function checkout() {
     alert('Заказ №' + data.orderId + ' оформлен. Сумма: ' + Number(data.total).toLocaleString('ru-RU') + ' ₽');
     cart.length = 0;
     renderCart();
-    await loadProducts();
+    await loadCatalog();
   } catch (err) {
     alert(err.message);
   }
@@ -101,6 +147,7 @@ function updateAuthUI() {
   const user = JSON.parse(localStorage.getItem('user') || 'null');
   document.getElementById('auth-guest').hidden = !!user;
   document.getElementById('auth-user').hidden = !user;
+  document.getElementById('admin-link').hidden = user?.role !== 'admin';
   if (user) document.getElementById('user-email').textContent = user.email;
 }
 
@@ -141,7 +188,8 @@ document.getElementById('register-btn').addEventListener('click', register);
 document.getElementById('logout-btn').addEventListener('click', logout);
 
 updateAuthUI();
-loadProducts();
+loadCategories();
+loadCatalog();
 
 document.getElementById('clear-cart').addEventListener('click', () => {
   cart.length = 0;
