@@ -123,6 +123,20 @@ app.post('/api/orders', async (req, res) => {
   }
 });
 
+app.get('/api/search', async (req, res) => {
+  try {
+    const q = req.query.title || '';
+    const [rows] = await pool.execute(
+      'SELECT id, title, price FROM products WHERE title LIKE ?',
+      ['%' + q + '%']
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
 app.listen(process.env.PORT, () => {
   console.log('Сервер запущен: http://localhost:' + process.env.PORT);
 });
