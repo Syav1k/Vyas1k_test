@@ -1,14 +1,4 @@
-const products = [
-  { id: 1, title: 'Ноутбук 15"',       category: 'Компьютеры', price: 85000 },
-  { id: 2, title: 'Монитор 27"',       category: 'Компьютеры', price: 28000 },
-  { id: 3, title: 'Клавиатура',        category: 'Аксессуары', price: 6500 },
-  { id: 4, title: 'Мышь беспроводная', category: 'Аксессуары', price: 2500 },
-  { id: 5, title: 'Веб-камера', category: 'Аксессуары', price: 4200 },
-  { id: 6, title: 'Коврик', category: 'Аксессуары', price: 800 },
-  { id: 7, title: 'Микрофон', category: 'Аксессуары', price: 5300 },
-  { id: 8, title: 'Кабель USB', category: 'Аксессуары', price: 600 },
-  { id: 9, title: 'Подставка', category: 'Аксессуары', price: 1600 }
-];
+let products = [];
 const cart = [];
 
 const catalog = document.getElementById('catalog');
@@ -41,7 +31,19 @@ catalog.addEventListener('click', e => {
   renderCart();
 });
 
-renderProducts();
+async function loadProducts() {
+  try {
+    const response = await fetch(location.protocol === 'file:' ? 'http://localhost:3000/api/products' : '/api/products');
+    if (!response.ok) throw new Error('Ошибка сервера: ' + response.status);
+    products = await response.json();
+    renderProducts();
+  } catch (err) {
+    catalog.innerHTML = '<p>Не удалось загрузить товары. Запущен ли сервер?</p>';
+    console.error(err);
+  }
+}
+
+loadProducts();
 
 document.getElementById('clear-cart').addEventListener('click', () => {
   cart.length = 0;
