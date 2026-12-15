@@ -4,7 +4,6 @@ function escapeText(value) {
 
 const API = location.protocol === 'file:' ? 'http://localhost:3000/api' : '/api';
 const token = localStorage.getItem('token');
-const user = JSON.parse(localStorage.getItem('user') || 'null');
 
 const rows = document.getElementById('rows');
 const select = document.getElementById('category-select');
@@ -80,9 +79,14 @@ document.getElementById('add-form').addEventListener('submit', async e => {
   }
 });
 
-if (user && user.role === 'admin') {
-  document.getElementById('panel').hidden = false;
-  load().catch(err => alert(err.message));
-} else {
-  document.getElementById('denied').hidden = false;
+async function openPanel() {
+  try {
+    await request('/admin/access');
+    document.getElementById('panel').hidden = false;
+    await load();
+  } catch (error) {
+    document.getElementById('panel').hidden = true;
+    document.getElementById('denied').hidden = false;
+  }
 }
+openPanel();

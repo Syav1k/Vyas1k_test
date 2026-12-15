@@ -14,9 +14,16 @@ for (const file of ['index.html', 'style.css', 'app.js', 'admin.html', 'admin.js
 }
 app.get('/', (req, res) => res.redirect('/index.html'));
 
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  throw new Error('Укажите JWT_SECRET длиной не менее 32 символов в server/.env');
+}
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 3306),
+  serverPublicKey: process.env.DB_PUBLIC_KEY
+    ? require('node:fs').readFileSync(process.env.DB_PUBLIC_KEY, 'utf8')
+    : undefined,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
@@ -204,6 +211,8 @@ app.post('/api/login', async (req, res) => {
     res.status(500).json({ error: 'Ошибка сервера' });
   }
 });
+
+app.get('/api/admin/access', auth, adminOnly, (req, res) => res.json({ allowed: true }));
 
 // ---------- Управление товарами (только администратор) ----------
 function validateProduct(body) {

@@ -3,6 +3,8 @@ function escapeText(value) {
 }
 
 const API = location.protocol === 'file:' ? 'http://localhost:3000/api' : '/api';
+const preview = location.hostname.endsWith('.github.io');
+const previewItems = preview ? fetch('./preview.json').then(response => response.json()) : null;
 let products = [];
 const cart = [];
 let page = 1;
@@ -62,9 +64,7 @@ async function loadCatalog() {
   if (categorySelect.value) params.set('category', categorySelect.value);
   if (sortSelect.value) params.set('sort', sortSelect.value);
   try {
-    const response = await fetch(API + '/catalog?' + params);
-    if (!response.ok) throw new Error('Ошибка сервера: ' + response.status);
-    const data = await response.json();
+    const data = preview ? previewCatalog(await previewItems, params) : await requestCatalog(params);
     if (current !== requestNumber) return;
     products = data.items;
     pages = data.pages;
@@ -81,8 +81,9 @@ async function loadCatalog() {
 }
 
 async function loadCategories() {
-  const response = await fetch(API + '/categories');
-  const list = await response.json();
+  const list = preview
+    ? Array.from(new Map((await previewItems).map(p => [p.category_id, {id: p.category_id, name: p.category}])).values())
+    : await fetch(API + '/categories').then(response => response.json());
   categorySelect.innerHTML = '<option value="">Все категории</option>' +
     list.map(c => `<option value="${c.id}">${escapeText(c.name)}</option>`).join('');
 }
@@ -188,10 +189,33 @@ document.getElementById('register-btn').addEventListener('click', register);
 document.getElementById('logout-btn').addEventListener('click', logout);
 
 updateAuthUI();
-loadCategories();
+if (preview) {
+  document.getElementById('preview-note').hidden = false;
+  document.getElementById('auth-user').hidden = true;
+  document.getElementById('auth-guest').hidden = true;
+  document.getElementById('checkout').hidden = true;
+}
+loadCategories().catch(console.error);
 loadCatalog();
 
 document.getElementById('clear-cart').addEventListener('click', () => {
   cart.length = 0;
   renderCart();
 });
+
+async function requestCatalog(params) {
+  const response = await fetch(API + '/catalog?' + params);
+  if (!response.ok) throw new Error('Ошибка сервера: ' + response.status);
+  return response.json();
+}
+
+function previewCatalog(items, params) {
+  const search = (params.get('search') || '').toLocaleLowerCase('ru');
+  const category = params.get('category');
+  const filtered = items.filter(p => p.title.toLocaleLowerCase('ru').includes(search)
+    && (!category || String(p.category_id) === category));
+  const sort = params.get('sort');
+  if (sort) filtered.sort((a, b) => sort === 'price_asc' ? a.price - b.price : b.price - a.price);
+  const offset = (Number(params.get('page')) - 1) * 8;
+  return { items: filtered.slice(offset, offset + 8), pages: Math.max(1, Math.ceil(filtered.length / 8)) };
+}
